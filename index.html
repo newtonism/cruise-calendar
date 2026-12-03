@@ -88,11 +88,11 @@ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
   <div class="card">
     <div class="ctitle-row">
       <div class="ctitle"><span class="badge">1</span> 엑셀 파일 업로드</div>
-      <a class="dl-btn" href="https://www.jeju.go.kr/news/news/news.htm?qType=title&q=%EC%84%A0%EC%84%9D" target="_blank" rel="noopener noreferrer">🏛️&nbsp; 도청 게시판 선석배정 엑셀 파일 가져오기 클릭</a>
+      <a class="dl-btn" href="https://www.jeju.go.kr/news/news/news.htm?qType=title&q=%EC%84%A0%EC%84%9D" target="_blank" rel="noopener noreferrer">도청 선석 배정 게시판의 엑셀 파일 가져오기 (클릭)</a>
     </div>
     <div class="dz" id="dz" onclick="document.getElementById('fi').click()">
       <div class="dz-icon">📊</div>
-      <h3>파일을 드래그하거나 클릭하여 선택</h3>
+      <h3>여기에 엑셀 파일을 드래그 해오거나 클릭하여 파일을 선택</h3>
       <p>.xlsx · .xls 지원 &nbsp;·&nbsp; 제주항 / 서귀포 시트 자동 인식</p>
     </div>
     <input type="file" id="fi" accept=".xlsx,.xls">
@@ -105,7 +105,7 @@ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
 
   <!-- STEP 2 -->
   <div class="card" id="s2" style="display:none">
-    <div class="ctitle"><span class="badge">2</span> 달력 월 선택</div>
+    <div class="ctitle"><span class="badge">2</span> 출력하고 싶은 월을 선택</div>
     <div class="mgrid" id="mgrid"></div>
   </div>
 
@@ -131,7 +131,7 @@ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
       </div>
     </div>
     <div class="err" id="err"></div>
-    <button class="btn" id="rbtn" onclick="doRender()" disabled>📅&nbsp; JPG 달력 생성하기</button>
+    <button class="btn" id="rbtn" onclick="doRender()" disabled>📅&nbsp; 선택된 월을 달력 이미지로 생성하기 (클릭)</button>
   </div>
 
   <!-- 스피너 -->
@@ -144,7 +144,7 @@ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
   <div class="card" id="s4" style="display:none">
     <div class="ctitle-row">
       <div class="ctitle"><span class="badge">4</span> 완성 — 미리보기 · 다운로드</div>
-      <button class="dl-btn" onclick="doDownload()">⬇&nbsp; 달력 이미지 다운로드 클릭</button>
+      <button class="dl-btn" onclick="doDownload()">⬇&nbsp; 달력 이미지 다운로드 (클릭)</button>
     </div>
     <div class="preview-box"><img id="prev-img" src="" alt="달력 미리보기"></div>
   </div>
