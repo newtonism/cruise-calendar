@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🚢 크루즈 선석배정 달력 생성기</title>
+<!-- 외부 CDN을 통해 SheetJS(xlsx)와 html2canvas 로드 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--blue:#1e3a8a;--blue2:#2563eb;--bd:#e2e8f0;--txt:#1a1a2e;--mut:#64748b;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
+     background:linear-gradient(135deg,#f0f4ff,#fdf2f8);min-height:100vh;color:var(--txt);}
+.wrap{max-width:860px;margin:0 auto;padding:2.5rem 1.5rem;}
+.header{text-align:center;margin-bottom:2rem;}
+.header h1{font-size:24px;font-weight:700;color:var(--blue);margin-bottom:4px;}
+.ver-tag{font-size:12px;font-weight:500;color:var(--mut);margin-bottom:6px;letter-spacing:0.02em;}
+.header p{font-size:14px;color:var(--mut);}
+.notice{background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:10px 16px;
+        font-size:13px;color:#92400e;margin-bottom:1.25rem;display:flex;align-items:center;gap:8px;}
+.card{background:#fff;border-radius:14px;border:1px solid var(--bd);padding:1.75rem;
+      margin-bottom:1.25rem;box-shadow:0 2px 12px rgba(0,0,0,.05);}
+.ctitle{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+        color:var(--mut);display:flex;align-items:center;gap:7px;margin-bottom:1.1rem;}
+.ctitle-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:1.1rem;}
+.ctitle-row .ctitle{margin-bottom:0;}
+.badge{width:22px;height:22px;border-radius:50%;background:var(--blue2);color:#fff;
+       font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.dz{border:2px dashed #c7d2fe;border-radius:10px;padding:2.5rem 1rem;text-align:center;
+    cursor:pointer;transition:all .15s;background:#f8faff;}
+.dz:hover,.dz.drag{border-color:var(--blue2);background:#eff6ff;}
+.dz-icon{font-size:44px;margin-bottom:12px;}
+.dz h3{font-size:16px;font-weight:500;margin-bottom:6px;}
+.dz p{font-size:13px;color:var(--mut);}
+#fi{display:none;}
+.fbadge{display:flex;align-items:center;gap:12px;background:#f0f9ff;border:1px solid #bae6fd;
+        border-radius:9px;padding:11px 16px;font-size:14px;margin-top:14px;}
+.fbadge .fn{font-weight:600;}.fbadge .fm{color:var(--mut);font-size:12px;margin-top:2px;}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+.mbtn{padding:11px 8px;border-radius:9px;border:1.5px solid var(--bd);background:#fafafa;
+      cursor:pointer;font-size:13px;font-weight:600;text-align:center;transition:all .12s;
+      color:var(--txt);font-family:inherit;}
+.mbtn:hover{border-color:var(--blue2);background:#eff6ff;}
+.mbtn.active{background:var(--blue);color:#fff;border-color:var(--blue);}
+.mbtn .cnt{display:block;font-size:11px;font-weight:400;margin-top:2px;opacity:.8;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.frow3{grid-template-columns:1fr 1fr 1fr;}
+.field label{font-size:12px;color:var(--mut);display:block;margin-bottom:5px;}
+.field input,.field select{width:100%;padding:8px 11px;border:1px solid var(--bd);
+    border-radius:7px;font-size:13px;background:#fafafa;font-family:inherit;}
+.field input:focus,.field select:focus{outline:none;border-color:var(--blue2);background:#fff;}
+.btn{width:100%;padding:14px;background:var(--blue);color:#fff;border:none;border-radius:10px;
+     font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;
+     justify-content:center;gap:9px;font-family:inherit;transition:background .15s;}
+.btn:hover{background:#1e40af;}.btn:disabled{background:#93c5fd;cursor:not-allowed;}
+.spin-wrap{display:none;text-align:center;padding:2rem;}
+.spinner{width:42px;height:42px;border:3.5px solid #e2e8f0;border-top-color:var(--blue2);
+         border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spin-wrap p{font-size:14px;color:var(--mut);}
+.preview-box{border-radius:10px;overflow:hidden;border:1px solid var(--bd);
+             max-height:600px;overflow-y:auto;}
+.preview-box img{display:block;width:100%;}
+.dl-btn{display:inline-flex;align-items:center;gap:7px;background:#16a34a;color:#fff;
+        padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;
+        cursor:pointer;border:none;font-family:inherit;transition:background .15s;text-decoration:none;}
+.dl-btn:hover{background:#15803d;}
+.err{display:none;background:#fef2f2;border:1px solid #fca5a5;border-radius:9px;
+     padding:11px 15px;font-size:13px;color:#991b1b;margin-bottom:1rem;white-space:pre-line;}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}
+.ldot{width:13px;height:13px;border-radius:3px;flex-shrink:0;}
+.li{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);}
+#cal-render-area{position:fixed;left:-29999px;top:0;background:#fff;pointer-events:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>🚢 크루즈 선석배정 달력 생성기</h1>
+    <div class="ver-tag">Ver. 261203 공신일</div>
+    <p>엑셀 파일 업로드 → 달 선택 → JPG 즉시 다운로드</p>
+  </div>
+
+  <div class="notice">⚡ <strong>브라우저 즉시 처리</strong> — 서버로 파일이 전송되지 않고 기기 내에서 안전하게 변환됩니다</div>
+
+  <!-- STEP 1 -->
+  <div class="card">
+    <div class="ctitle-row">
+      <div class="ctitle"><span class="badge">1</span> 엑셀 파일 업로드</div>
+      <a class="dl-btn" href="https://www.jeju.go.kr/news/news/news.htm?qType=title&q=%EC%84%A0%EC%84%9D" target="_blank" rel="noopener noreferrer">🏛️&nbsp; 도청 게시판 선석배정 엑셀 파일 가져오기 클릭</a>
+    </div>
+    <div class="dz" id="dz" onclick="document.getElementById('fi').click()">
+      <div class="dz-icon">📊</div>
+      <h3>파일을 드래그하거나 클릭하여 선택</h3>
+      <p>.xlsx · .xls 지원 &nbsp;·&nbsp; 제주항 / 서귀포 시트 자동 인식</p>
+    </div>
+    <input type="file" id="fi" accept=".xlsx,.xls">
+    <div id="finfo"></div>
+    <div class="legend">
+      <div class="li"><div class="ldot" style="background:#dbeafe;border-left:3px solid #1e40af;"></div>제주항</div>
+      <div class="li"><div class="ldot" style="background:#fce7f3;border-left:3px solid #9d174d;"></div>서귀포항</div>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card" id="s2" style="display:none">
+    <div class="ctitle"><span class="badge">2</span> 달력 월 선택</div>
+    <div class="mgrid" id="mgrid"></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card" id="s3" style="display:none">
+    <div class="ctitle"><span class="badge">3</span> 옵션 설정</div>
+    <div style="margin-bottom:12px;">
+      <div class="field"><label>달력 제목</label><input id="opt-title" value="2026년 크루즈 선석배정 달력"></div>
+    </div>
+    <div class="frow frow3">
+      <div class="field"><label>이미지 폭</label>
+        <select id="opt-w">
+          <option value="1200">1200px (컴팩트)</option>
+          <option value="1400" selected>1400px (기본)</option>
+          <option value="1800">1800px (고해상도)</option>
+        </select>
+      </div>
+      <div class="field"><label>제주항 색상</label>
+        <input type="color" id="opt-cj" value="#dbeafe" style="height:37px;padding:2px 6px;">
+      </div>
+      <div class="field"><label>서귀포 색상</label>
+        <input type="color" id="opt-cs" value="#fce7f3" style="height:37px;padding:2px 6px;">
+      </div>
+    </div>
+    <div class="err" id="err"></div>
+    <button class="btn" id="rbtn" onclick="doRender()" disabled>📅&nbsp; JPG 달력 생성하기</button>
+  </div>
+
+  <!-- 스피너 -->
+  <div class="spin-wrap" id="spinner">
+    <div class="spinner"></div>
+    <p id="spin-msg">처리 중...</p>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="card" id="s4" style="display:none">
+    <div class="ctitle-row">
+      <div class="ctitle"><span class="badge">4</span> 완성 — 미리보기 · 다운로드</div>
+      <button class="dl-btn" onclick="doDownload()">⬇&nbsp; 달력 이미지 다운로드 클릭</button>
+    </div>
+    <div class="preview-box"><img id="prev-img" src="" alt="달력 미리보기"></div>
+  </div>
+</div>
+
+<!-- 달력 렌더용 숨김 영역 -->
+<div id="cal-render-area"></div>
+
+<script>
+'use strict';
+let allEntries = [], selY = null, selM = null, jpgDataUrl = null, jpgFilename = '';
+
+// ── 드롭존 ──
+const dz = document.getElementById('dz');
+const fi = document.getElementById('fi');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+// ── XLSX 직렬번호 → Date 변환 ──
+function xlsxSerialToDate(n) {
+  const ms = (n - 25569) * 86400 * 1000;
+  return new Date(ms);
+}
+
+// ── XLSX 직렬번호 → 날짜/시간 파트 분해 ──
+function serialToDateParts(serial) {
+  const days = Math.floor(serial);
+  const frac = serial - days;
+  const totalMins = Math.round(frac * 1440);
+  const h = Math.floor(totalMins / 60) % 24;
+  const m = totalMins % 60;
+  const epochDate = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+  return {
+    year: epochDate.getUTCFullYear(), month: epochDate.getUTCMonth() + 1,
+    day: epochDate.getUTCDate(), hour: h, min: m,
+  };
+}
+
+// ── 셀값 → Date 변환 ──
+function toDate(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && v > 40000 && v < 70000) {
+    const p = serialToDateParts(v);
+    return new Date(p.year, p.month - 1, p.day, p.hour, p.min);
+  }
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    const m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+    if (m) {
+      const tm = s.match(/(\d{1,2}):(\d{2})/);
+      if (tm) return new Date(+m[1], +m[2]-1, +m[3], +tm[1], +tm[2]);
+      return new Date(+m[1], +m[2]-1, +m[3]);
+    }
+  }
+  return null;
+}
+
+// ── 셀값 → HH:MM 시간 ──
+function toTime(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number') {
+    const frac = v % 1;
+    const totalMins = Math.round(frac * 1440);
+    return pad2(Math.floor(totalMins / 60) % 24) + ':' + pad2(totalMins % 60);
+  }
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    const totalSecs = v.getHours() * 3600 + v.getMinutes() * 60 + v.getSeconds();
+    const totalMins = Math.round(totalSecs / 60);
+    return pad2(Math.floor(totalMins / 60) % 24) + ':' + pad2(totalMins % 60);
+  }
+  const s = String(v).trim();
+  const m1 = s.match(/^(\d{1,2}):(\d{2})/);
+  if (m1) return pad2(+m1[1]) + ':' + m1[2];
+  return '';
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+// ── 엑셀 파싱 ──
+function loadFile(file) {
+  setErr('');
+  if (typeof XLSX === 'undefined') {
+    setErr('엑셀 라이브러리(SheetJS)가 아직 로드되지 않았습니다. 잠시 후 다시 시도해주세요.');
+    return;
+  }
+  ['s2','s3','s4'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  document.getElementById('finfo').innerHTML =
+    `<div class="fbadge"><span>📂</span><div><div class="fn">${file.name}</div><div class="fm">분석 중...</div></div></div>`;
+
+  // 업로드한 파일명(확장자 제외)을 달력 제목에 자동 입력
+  const baseName = file.name.replace(/\.[^/.]+$/, '');
+  if (baseName) {
+    document.getElementById('opt-title').value = baseName;
+  }
+
+  const reader = new FileReader();
+  reader.onerror = () => setErr('파일 읽기 실패');
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'binary', cellDates: false, cellNF: false, cellText: false });
+      allEntries = [];
+
+      wb.SheetNames.forEach(sname => {
+        const ws = wb.Sheets[sname];
+        if (!ws || !ws['!ref']) return;
+
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+        if (!rows || rows.length < 2) return;
+
+        // 헤더 행 찾기
+        let headerIdx = -1;
+        for (let i = 0; i < Math.min(rows.length, 5); i++) {
+          if (rows[i] && rows[i].some(c => c !== null && c !== '')) { headerIdx = i; break; }
+        }
+        if (headerIdx === -1) return;
+
+        const rawHeader = rows[headerIdx];
+        const header = rawHeader.map(c => c == null ? '' : String(c).replace(/\s+/g, '').toLowerCase());
+
+        function findCol(...words) {
+          for (const w of words) {
+            for (let i = 0; i < header.length; i++) {
+              if (header[i].includes(w)) return i;
+            }
+          }
+          return -1;
+        }
+        const colDate = findCol('입항시간', '입항일', '일자', 'date', '날짜');
+        const colShip = findCol('선명', 'ship', 'vessel', '선박');
+        const colPort = findCol('배정', 'port', '선석', 'terminal');
+        const colOut  = findCol('출항시간', '출항');
+        const colPax  = findCol('승객정원', '정원', 'pax', '승객', 'passenger');
+        const colPrev = findCol('이전항', 'previous', 'prev');
+        const colNext = findCol('차항', '다음항', 'next');
+
+        if (colDate === -1 || colShip === -1) return;
+
+        function getPort(portVal) {
+          const pv = portVal == null ? '' : String(portVal);
+          if (pv.includes('서귀포') || pv.includes('강정')) return '서귀포';
+          if (pv.includes('제주')) return '제주';
+          if (sname.includes('서귀포') || /seogwipo/i.test(sname)) return '서귀포';
+          if (sname.includes('제주') || /jeju/i.test(sname)) return '제주';
+          return pv || sname;
+        }
+
+        for (let i = headerIdx + 1; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row || !row.some(c => c !== null && c !== '')) continue;
+
+          const dt = toDate(row[colDate]);
+          if (!dt) continue;
+
+          const ship = String(row[colShip] || '').trim();
+          if (!ship || ship === 'null' || ship === 'None' || ship === 'undefined') continue;
+
+          const port  = getPort(colPort >= 0 ? row[colPort] : null);
+          const out_t = colOut  >= 0 ? toTime(row[colOut])  : '';
+          const prev  = colPrev >= 0 ? String(row[colPrev] || '').split(',')[0].trim() : '';
+          const next  = colNext >= 0 ? String(row[colNext] || '').split(',')[0].trim() : '';
+
+          let pax = null;
+          if (colPax >= 0 && row[colPax] != null) {
+            const n = parseInt(String(row[colPax]).replace(/,/g, ''));
+            if (!isNaN(n)) pax = n;
+          }
+
+          const outSerial = colOut >= 0 ? row[colOut] : null;
+          let outYear = dt.getFullYear(), outMonth = dt.getMonth()+1, outDay = dt.getDate();
+          if (typeof outSerial === 'number' && outSerial > 1) {
+            const op = serialToDateParts(outSerial);
+            outYear = op.year; outMonth = op.month; outDay = op.day;
+          }
+
+          allEntries.push({
+            year:  dt.getFullYear(),
+            month: dt.getMonth() + 1,
+            day:   dt.getDate(),
+            outYear, outMonth, outDay,
+            port, ship,
+            in_t: (function() {
+              const rv = row[colDate];
+              if (typeof rv === 'number') {
+                const frac = rv % 1;
+                const totalMins = Math.round(frac * 1440);
+                return pad2(Math.floor(totalMins/60)%24) + ':' + pad2(totalMins%60);
+              }
+              return pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+            })(),
+            out_t, pax, prev, next,
+          });
+        }
+      });
+
+      if (allEntries.length === 0) {
+        setErr('데이터를 읽을 수 없습니다.\n엑셀 시트에 "입항시간"과 "선명" 컬럼이 있는지 확인해주세요.');
+        document.getElementById('finfo').innerHTML = '';
+        return;
+      }
+
+      // 월별 집계
+      const monthMap = {};
+      allEntries.forEach(e => {
+        const k = `${e.year}-${e.month}`;
+        monthMap[k] = (monthMap[k] || 0) + 1;
+      });
+      const yearCount = {};
+      allEntries.forEach(e => { yearCount[e.year] = (yearCount[e.year] || 0) + 1; });
+      const mainYear = Object.keys(yearCount).reduce((a, b) => yearCount[a] > yearCount[b] ? a : b);
+      const months = Object.keys(monthMap)
+        .map(k => { const [y, m] = k.split('-').map(Number); return { y, m, cnt: monthMap[k] }; })
+        .filter(x => String(x.y) === String(mainYear))
+        .sort((a, b) => a.m - b.m);
+
+      document.getElementById('finfo').innerHTML =
+        `<div class="fbadge"><span>✅</span><div>
+          <div class="fn">${file.name}</div>
+          <div class="fm">총 <strong>${allEntries.length}건</strong> · <strong>${months.length}개월</strong> 분량 인식</div>
+         </div></div>`;
+
+      const KOR = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+      const grid = document.getElementById('mgrid');
+      grid.innerHTML = '';
+      months.forEach(({ y, m, cnt }) => {
+        const btn = document.createElement('button');
+        btn.className = 'mbtn';
+        btn.innerHTML = `<strong>${y}년 ${KOR[m-1]}</strong><span class="cnt">${cnt}건</span>`;
+        btn.onclick = () => {
+          document.querySelectorAll('.mbtn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          selY = y; selM = m;
+          document.getElementById('rbtn').disabled = false;
+          document.getElementById('s4').style.display = 'none';
+        };
+        grid.appendChild(btn);
+      });
+
+      document.getElementById('s2').style.display = 'block';
+      document.getElementById('s3').style.display = 'block';
+
+      const btns = grid.querySelectorAll('.mbtn');
+      if (btns.length) btns[btns.length - 1].click();
+
+    } catch (err) {
+      setErr('파일 처리 오류: ' + err.message);
+      document.getElementById('finfo').innerHTML = '';
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── 달력 HTML 생성 ──
+function buildCalHTML(year, month, title, author, cJeju, cSgp) {
+  const byDay = {};
+  allEntries.forEach(e => {
+    const inDate  = new Date(e.year, e.month-1, e.day);
+    const outDate = new Date(e.outYear, e.outMonth-1, e.outDay);
+    const diffDays = Math.round((outDate - inDate) / 86400000);
+    e._diffDays = diffDays;
+    if (e.year === year && e.month === month) {
+      (byDay[e.day] = byDay[e.day] || []).push(e);
+    }
+    else if (diffDays > 0) {
+      for (let d = 1; d <= diffDays; d++) {
+        const nd = new Date(e.year, e.month-1, e.day + d);
+        if (nd.getFullYear() === year && nd.getMonth()+1 === month) {
+          const startDay = nd.getDate();
+          if (!(byDay[startDay] || []).some(x => x.ship === e.ship && x._carried)) {
+            (byDay[startDay] = byDay[startDay] || []).push({ ...e, _carried: true, _carriedFrom: d });
+          }
+          break;
+        }
+      }
+    }
+  });
+
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstDow    = new Date(year, month - 1, 1).getDay();
+
+  const ENG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const KOR = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+  function card(e, colspan) {
+    colspan = colspan || 1;
+    let bg, bdr, fc;
+    if (e.port === '제주')       { bg = cJeju; bdr = '#1e40af'; fc = '#1e3a8a'; }
+    else if (e.port === '서귀포') { bg = cSgp;  bdr = '#9d174d'; fc = '#831843'; }
+    else                          { bg = '#f0fdf4'; bdr = '#166534'; fc = '#14532d'; }
+
+    const diffDays = e._diffDays || 0;
+    const paxS = e.pax ? e.pax.toLocaleString('ko-KR') + '명' : '';
+    const stayBadge = diffDays > 0
+      ? `<span style="background:#fef3c7;color:#92400e;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:600;margin-left:5px;">${diffDays}박${diffDays+1}일</span>`
+      : '';
+
+    const routeParts = [];
+    if (e.prev && e.prev !== 'null') routeParts.push(e.prev);
+    routeParts.push(e.port === '제주' ? '제주' : '서귀포');
+    if (e.next && e.next !== 'null') routeParts.push(e.next);
+    const route = routeParts.join('→');
+
+    let timeLine = '';
+    if (diffDays > 0) {
+      const parts = [];
+      if (e.in_t)  parts.push(`입항 ${e.in_t}`);
+      if (e.out_t) parts.push(`출항 ${e.out_t}`);
+      timeLine = parts.join(' → ');
+    } else {
+      timeLine = e.in_t && e.out_t ? `${e.in_t}-${e.out_t}` : (e.in_t || '');
+    }
+    const meta = timeLine && paxS ? `${timeLine} (${paxS})` : (timeLine || paxS);
+
+    return `<div style="background:${bg};border-left:3px solid ${bdr};border-radius:5px;padding:5px 7px;margin-bottom:4px;font-size:11.5px;line-height:1.5;">
+<div style="font-weight:700;color:${fc};">[${e.port}] ${e.ship}${stayBadge}</div>
+${meta  ? `<div style="color:#374151;">${meta}</div>` : ''}
+${route ? `<div style="color:#6b7280;font-size:10.5px;">${route}</div>` : ''}
+</div>`;
+  }
+
+  const cells = [];
+  for (let i = 0; i < firstDow; i++) cells.push('');
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7) cells.push('');
+
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+
+  const ths = ['일','월','화','수','목','금','토'].map((d, i) =>
+    `<th style="padding:11px 6px;text-align:center;font-size:14px;font-weight:600;` +
+    `color:${i===0?'#ff6b6b':i===6?'#a5b4fc':'#fff'};background:#1e3a8a;">${d}</th>`
+  ).join('');
+
+  const multiSchedules = [];
+  allEntries.forEach(e => {
+    if ((e._diffDays||0) === 0) return;
+    if (e._carried) return;
+    const inY = e.year, inM = e.month, inD = e.day;
+    const outY = e.outYear, outM = e.outMonth, outD = e.outDay;
+    const inDate  = new Date(inY, inM-1, inD);
+    const outDate = new Date(outY, outM-1, outD);
+    const mStart  = new Date(year, month-1, 1);
+    const mEnd    = new Date(year, month-1, daysInMonth);
+    if (outDate < mStart || inDate > mEnd) return;
+    multiSchedules.push(e);
+  });
+
+  function getMultiSegments(week, wi) {
+    const segments = [];
+    multiSchedules.forEach(e => {
+      const dispStart = (e.year===year && e.month===month) ? e.day : 1;
+      const dispEnd   = (e.outYear===year && e.outMonth===month) ? e.outDay : daysInMonth;
+      const weekDays = week.filter(d => d !== '');
+      if (!weekDays.length) return;
+      const weekFirst = weekDays[0], weekLast = weekDays[weekDays.length-1];
+      if (dispEnd < weekFirst || dispStart > weekLast) return;
+
+      const segStart = Math.max(dispStart, weekFirst);
+      const segEnd   = Math.min(dispEnd,   weekLast);
+
+      let startCI = -1, endCI = -1;
+      week.forEach((d, ci) => {
+        if (d === segStart) startCI = ci;
+        if (d === segEnd)   endCI   = ci;
+      });
+      if (startCI === -1 || endCI === -1) return;
+
+      segments.push({
+        e,
+        startCI,
+        span: endCI - startCI + 1,
+        isFirst: (segStart === dispStart),
+        isLast:  (segEnd   === dispEnd),
+      });
+    });
+    return segments;
+  }
+
+  let tbody = '';
+  weeks.forEach((week, wi) => {
+    tbody += '<tr>';
+    week.forEach((cell, ci) => {
+      if (cell === '') {
+        tbody += '<td style="border:1px solid #e2e8f0;background:#fafafa;padding:4px 6px;min-height:120px;"></td>';
+        return;
+      }
+      const dc = ci===0 ? '#dc2626' : ci===6 ? '#6366f1' : '#1a1a1a';
+      const singleCards = (byDay[cell]||[])
+        .filter(e => (e._diffDays||0)===0 && !e._carried)
+        .map(e => card(e)).join('');
+      tbody += `<td style="border:1px solid #e2e8f0;vertical-align:top;padding:7px 6px;min-height:120px;">
+<div style="font-size:15px;font-weight:700;color:${dc};margin-bottom:5px;">${cell}</div>${singleCards}</td>`;
+    });
+    tbody += '</tr>';
+
+    const segs = getMultiSegments(week, wi);
+    if (segs.length === 0) return;
+
+    segs.forEach(({ e, startCI, span, isFirst, isLast }) => {
+      tbody += '<tr>';
+      for (let k = 0; k < startCI; k++)
+        tbody += '<td style="border:1px solid #e2e8f0;padding:0;"></td>';
+
+      const spanAttr = span > 1 ? ` colspan="${span}"` : '';
+
+      let bg, bdr, fc;
+      if (e.port==='제주')       { bg=cJeju; bdr='#1e40af'; fc='#1e3a8a'; }
+      else if (e.port==='서귀포') { bg=cSgp;  bdr='#9d174d'; fc='#831843'; }
+      else                        { bg='#f0fdf4'; bdr='#166534'; fc='#14532d'; }
+
+      const paxS = e.pax ? e.pax.toLocaleString('ko-KR')+'명' : '';
+      const diffDays = e._diffDays || 0;
+      const stayBadge = isFirst && diffDays > 0
+        ? `<span style="background:#fef3c7;color:#92400e;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:600;margin-left:5px;">${diffDays}박${diffDays+1}일</span>`
+        : '';
+
+      const routeParts = [];
+      if (e.prev && e.prev!=='null') routeParts.push(e.prev);
+      routeParts.push(e.port==='제주'?'제주':'서귀포');
+      if (e.next && e.next!=='null') routeParts.push(e.next);
+      const route = routeParts.join('→');
+
+      const fullInDay  = (e.year===year && e.month===month) ? e.day : 1;
+      const fullOutDay = (e.outYear===year && e.outMonth===month) ? e.outDay : daysInMonth;
+      const dateLabel = `<span style="font-size:11px;color:${fc};font-weight:600;">${fullInDay}~${fullOutDay}일</span> `;
+
+      let timeInfo = '';
+      if (isFirst && isLast) {
+        const t = [];
+        if (e.in_t)  t.push(`입항 ${e.in_t}`);
+        if (e.out_t) t.push(`출항 ${e.out_t}`);
+        timeInfo = t.join(' → ');
+      } else if (isFirst) {
+        timeInfo = e.in_t ? `입항 ${e.in_t}` : '';
+      } else if (isLast) {
+        timeInfo = e.out_t ? `출항 ${e.out_t}` : '';
+      } else {
+        timeInfo = '체류 중';
+      }
+      const meta = timeInfo && paxS ? `${timeInfo} (${paxS})` : (timeInfo||paxS);
+
+      tbody += `<td${spanAttr} style="border:1px solid ${bdr};background:${bg};border-radius:5px;vertical-align:top;padding:5px 7px;">
+<div style="font-weight:700;color:${fc};font-size:11.5px;">${dateLabel}[${e.port}] ${e.ship}${stayBadge}</div>
+${meta  ? `<div style="color:#374151;font-size:11px;">${meta}</div>` : ''}
+${isFirst && route ? `<div style="color:#6b7280;font-size:10.5px;">${route}</div>` : ''}
+</td>`;
+
+      for (let k = startCI + span; k < 7; k++)
+        tbody += '<td style="border:1px solid #e2e8f0;padding:0;"></td>';
+      tbody += '</tr>';
+    });
+  });
+
+  const authHtml = author
+    ? `<div style="font-size:13px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:5px 16px;color:#334155;">제작: ${author}</div>`
+    : '';
+
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif;background:#fff;padding:36px 40px;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+</style></head><body>
+<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:14px;margin-bottom:16px;">
+  <div style="font-size:26px;font-weight:700;color:#1e3a8a;">${title}</div>${authHtml}
+</div>
+<div style="font-size:17px;font-weight:600;color:#1d4ed8;margin-bottom:13px;">${year}년 ${KOR[month-1]} (${ENG[month-1]})</div>
+<table><thead><tr>${ths}</tr></thead><tbody>${tbody}</tbody></table>
+</body></html>`;
+}
+
+// ── JPG 렌더링 ──
+async function doRender() {
+  if (!selY || !selM || !allEntries.length) return;
+  if (typeof html2canvas === 'undefined') {
+    setErr('이미지 변환 라이브러리(html2canvas)가 로드되지 않았습니다.');
+    return;
+  }
+  setErr('');
+  document.getElementById('rbtn').disabled = true;
+  document.getElementById('spinner').style.display = 'block';
+  document.getElementById('s4').style.display = 'none';
+
+  const title  = document.getElementById('opt-title').value || '크루즈 선석배정 달력';
+  const author = '';
+  const width  = parseInt(document.getElementById('opt-w').value) || 1400;
+  const cJeju  = document.getElementById('opt-cj').value;
+  const cSgp   = document.getElementById('opt-cs').value;
+
+  try {
+    setSpinMsg('달력 레이아웃 생성 중...');
+    await sleep(20);
+
+    const calHtml = buildCalHTML(selY, selM, title, author, cJeju, cSgp);
+
+    setSpinMsg('달력 렌더링 중...');
+    await sleep(20);
+
+    const area = document.getElementById('cal-render-area');
+    area.innerHTML = '';
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = `width:${width}px;height:900px;border:none;`;
+    area.appendChild(iframe);
+
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('iframe 로딩 타임아웃')), 10000);
+      iframe.onload = () => { clearTimeout(timer); setTimeout(resolve, 800); };
+      iframe.srcdoc = calHtml;
+    });
+
+    const iDoc = iframe.contentDocument || iframe.contentWindow.document;
+    const fullH = Math.max(iDoc.documentElement.scrollHeight, iDoc.body.offsetHeight) + 10;
+    iframe.style.height = fullH + 'px';
+    await sleep(400);
+
+    setSpinMsg('JPG 이미지 변환 중... (약 5~10초 소요)');
+    await sleep(50);
+
+    const canvas = await html2canvas(iDoc.body, {
+      scale: 1.5,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      width,
+      windowWidth: width,
+      scrollX: 0,
+      scrollY: 0,
+      logging: false,
+      allowTaint: true,
+      foreignObjectRendering: false,
+    });
+
+    jpgDataUrl  = canvas.toDataURL('image/jpeg', 0.95);
+    jpgFilename = `선석배정_${selY}${pad2(selM)}.jpg`;
+
+    area.innerHTML = '';
+    document.getElementById('prev-img').src = jpgDataUrl;
+    document.getElementById('spinner').style.display = 'none';
+    document.getElementById('s4').style.display = 'block';
+    document.getElementById('rbtn').disabled = false;
+
+  } catch (err) {
+    setErr('렌더링 오류: ' + err.message);
+    document.getElementById('spinner').style.display = 'none';
+    document.getElementById('rbtn').disabled = false;
+    document.getElementById('cal-render-area').innerHTML = '';
+  }
+}
+
+function doDownload() {
+  if (!jpgDataUrl) return;
+  const a = document.createElement('a');
+  a.href = jpgDataUrl;
+  a.download = jpgFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function setErr(msg) {
+  const el = document.getElementById('err');
+  if (!el) return;
+  el.style.display = msg ? 'block' : 'none';
+  el.textContent = msg;
+}
+function setSpinMsg(msg) {
+  const el = document.getElementById('spin-msg');
+  if (el) el.textContent = msg;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
