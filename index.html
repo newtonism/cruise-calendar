@@ -88,7 +88,7 @@ body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;
   <div class="card">
     <div class="ctitle-row">
       <div class="ctitle"><span class="badge">1</span> 엑셀 파일 업로드</div>
-      <a class="dl-btn" href="https://www.jeju.go.kr/news/news/news.htm?qType=title&q=%EC%84%A0%EC%84%9D" target="_blank" rel="noopener noreferrer">도청 선석 배정 게시판의 엑셀 파일 가져오기 (클릭)</a>
+      <a class="dl-btn" href="https://www.jeju.go.kr/news/news/news.htm?qType=title&q=%EC%84%A0%EC%84%9D" target="_blank" rel="noopener noreferrer">도청 게시판의 입항 엑셀 파일 가져오기(클릭)</a>
     </div>
     <div class="dz" id="dz" onclick="document.getElementById('fi').click()">
       <div class="dz-icon">📊</div>
@@ -545,57 +545,81 @@ ${route ? `<div style="color:#6b7280;font-size:10.5px;">${route}</div>` : ''}
     const segs = getMultiSegments(week, wi);
     if (segs.length === 0) return;
 
-    segs.forEach(({ e, startCI, span, isFirst, isLast }) => {
-      tbody += '<tr>';
-      for (let k = 0; k < startCI; k++)
-        tbody += '<td style="border:1px solid #e2e8f0;padding:0;"></td>';
-
-      const spanAttr = span > 1 ? ` colspan="${span}"` : '';
-
-      let bg, bdr, fc;
-      if (e.port==='제주')       { bg=cJeju; bdr='#1e40af'; fc='#1e3a8a'; }
-      else if (e.port==='서귀포') { bg=cSgp;  bdr='#9d174d'; fc='#831843'; }
-      else                        { bg='#f0fdf4'; bdr='#166534'; fc='#14532d'; }
-
-      const paxS = e.pax ? e.pax.toLocaleString('ko-KR')+'명' : '';
-      const diffDays = e._diffDays || 0;
-      const stayBadge = isFirst && diffDays > 0
-        ? `<span style="background:#fef3c7;color:#92400e;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:600;margin-left:5px;">${diffDays}박${diffDays+1}일</span>`
-        : '';
-
-      const routeParts = [];
-      if (e.prev && e.prev!=='null') routeParts.push(e.prev);
-      routeParts.push(e.port==='제주'?'제주':'서귀포');
-      if (e.next && e.next!=='null') routeParts.push(e.next);
-      const route = routeParts.join('→');
-
-      const fullInDay  = (e.year===year && e.month===month) ? e.day : 1;
-      const fullOutDay = (e.outYear===year && e.outMonth===month) ? e.outDay : daysInMonth;
-      const dateLabel = `<span style="font-size:11px;color:${fc};font-weight:600;">${fullInDay}~${fullOutDay}일</span> `;
-
-      let timeInfo = '';
-      if (isFirst && isLast) {
-        const t = [];
-        if (e.in_t)  t.push(`입항 ${e.in_t}`);
-        if (e.out_t) t.push(`출항 ${e.out_t}`);
-        timeInfo = t.join(' → ');
-      } else if (isFirst) {
-        timeInfo = e.in_t ? `입항 ${e.in_t}` : '';
-      } else if (isLast) {
-        timeInfo = e.out_t ? `출항 ${e.out_t}` : '';
-      } else {
-        timeInfo = '체류 중';
+    // 겹치지 않는 멀티데이 세그먼트는 한 행(<tr>)에 나란히 배치
+    segs.sort((a, b) => a.startCI - b.startCI || b.span - a.span);
+    const lanes = [];
+    segs.forEach(seg => {
+      let placed = false;
+      for (const lane of lanes) {
+        const last = lane[lane.length - 1];
+        if (last.startCI + last.span <= seg.startCI) {
+          lane.push(seg);
+          placed = true;
+          break;
+        }
       }
-      const meta = timeInfo && paxS ? `${timeInfo} (${paxS})` : (timeInfo||paxS);
+      if (!placed) lanes.push([seg]);
+    });
 
-      tbody += `<td${spanAttr} style="border:1px solid ${bdr};background:${bg};border-radius:5px;vertical-align:top;padding:5px 7px;">
+    lanes.forEach(lane => {
+      tbody += '<tr>';
+      let curCI = 0;
+
+      lane.forEach(({ e, startCI, span, isFirst, isLast }) => {
+        for (let k = curCI; k < startCI; k++) {
+          tbody += '<td style="border:1px solid #e2e8f0;padding:0;"></td>';
+        }
+
+        const spanAttr = span > 1 ? ` colspan="${span}"` : '';
+
+        let bg, bdr, fc;
+        if (e.port==='제주')       { bg=cJeju; bdr='#1e40af'; fc='#1e3a8a'; }
+        else if (e.port==='서귀포') { bg=cSgp;  bdr='#9d174d'; fc='#831843'; }
+        else                        { bg='#f0fdf4'; bdr='#166534'; fc='#14532d'; }
+
+        const paxS = e.pax ? e.pax.toLocaleString('ko-KR')+'명' : '';
+        const diffDays = e._diffDays || 0;
+        const stayBadge = isFirst && diffDays > 0
+          ? `<span style="background:#fef3c7;color:#92400e;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:600;margin-left:5px;">${diffDays}박${diffDays+1}일</span>`
+          : '';
+
+        const routeParts = [];
+        if (e.prev && e.prev!=='null') routeParts.push(e.prev);
+        routeParts.push(e.port==='제주'?'제주':'서귀포');
+        if (e.next && e.next!=='null') routeParts.push(e.next);
+        const route = routeParts.join('→');
+
+        const fullInDay  = (e.year===year && e.month===month) ? e.day : 1;
+        const fullOutDay = (e.outYear===year && e.outMonth===month) ? e.outDay : daysInMonth;
+        const dateLabel = `<span style="font-size:11px;color:${fc};font-weight:600;">${fullInDay}~${fullOutDay}일</span> `;
+
+        let timeInfo = '';
+        if (isFirst && isLast) {
+          const t = [];
+          if (e.in_t)  t.push(`입항 ${e.in_t}`);
+          if (e.out_t) t.push(`출항 ${e.out_t}`);
+          timeInfo = t.join(' → ');
+        } else if (isFirst) {
+          timeInfo = e.in_t ? `입항 ${e.in_t}` : '';
+        } else if (isLast) {
+          timeInfo = e.out_t ? `출항 ${e.out_t}` : '';
+        } else {
+          timeInfo = '체류 중';
+        }
+        const meta = timeInfo && paxS ? `${timeInfo} (${paxS})` : (timeInfo||paxS);
+
+        tbody += `<td${spanAttr} style="border:1px solid ${bdr};background:${bg};border-radius:5px;vertical-align:top;padding:5px 7px;">
 <div style="font-weight:700;color:${fc};font-size:11.5px;">${dateLabel}[${e.port}] ${e.ship}${stayBadge}</div>
 ${meta  ? `<div style="color:#374151;font-size:11px;">${meta}</div>` : ''}
 ${isFirst && route ? `<div style="color:#6b7280;font-size:10.5px;">${route}</div>` : ''}
 </td>`;
 
-      for (let k = startCI + span; k < 7; k++)
+        curCI = startCI + span;
+      });
+
+      for (let k = curCI; k < 7; k++) {
         tbody += '<td style="border:1px solid #e2e8f0;padding:0;"></td>';
+      }
       tbody += '</tr>';
     });
   });
@@ -678,7 +702,7 @@ async function doRender() {
     });
 
     jpgDataUrl  = canvas.toDataURL('image/jpeg', 0.95);
-    jpgFilename = `선석배정_${selY}${pad2(selM)}.jpg`;
+    jpgFilename = `${selM}월.jpg`;
 
     area.innerHTML = '';
     document.getElementById('prev-img').src = jpgDataUrl;
